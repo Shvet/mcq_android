@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.play.services.ads)
     implementation(libs.pdfbox.android)
+    implementation(libs.play.billing)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

@@ -62,4 +62,6 @@ data class AppConfig(
     val interstitialAdUnitId: String? = null,
     val interstitialEvery: Int = 3,
     val minVersionCode: Int = 1,
+    /** True once admin added an AI Q/A subject for this app. */
+    val aiEnabled: Boolean = false,
 )

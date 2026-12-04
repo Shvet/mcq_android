@@ -198,5 +198,6 @@ class McqRepository(
         interstitialAdUnitId = admobInterstitialId?.takeIf { it.isNotBlank() },
         interstitialEvery = interstitialEvery,
         minVersionCode = minVersionCode,
+        aiEnabled = aiEnabled,
     )
 }

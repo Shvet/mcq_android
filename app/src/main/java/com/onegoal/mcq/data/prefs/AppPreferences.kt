@@ -25,6 +25,8 @@ class AppPreferences(private val context: Context, private val json: Json) {
         val lastReadHintShown = booleanPreferencesKey("last_read_hint_shown")
         val nightMode = booleanPreferencesKey("night_mode")
         val pdfOpenCount = intPreferencesKey("pdf_open_count")
+        val authToken = stringPreferencesKey("auth_token")
+        val authUser = stringPreferencesKey("auth_user")
     }
 
     val lastRead: Flow<ReadingPosition?> = context.dataStore.data.map { prefs ->
@@ -55,6 +57,16 @@ class AppPreferences(private val context: Context, private val json: Json) {
             it[Keys.pdfOpenCount] = count
         }
         return count
+    }
+
+    /** Login for AI Q/A (JWT from the backend) and the signed-in user, as JSON. */
+    suspend fun authToken(): String? = context.dataStore.data.first()[Keys.authToken]
+
+    suspend fun authUserJson(): String? = context.dataStore.data.first()[Keys.authUser]
+
+    suspend fun saveAuth(token: String?, userJson: String?) = edit {
+        if (token == null) it.remove(Keys.authToken) else it[Keys.authToken] = token
+        if (userJson == null) it.remove(Keys.authUser) else it[Keys.authUser] = userJson
     }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {

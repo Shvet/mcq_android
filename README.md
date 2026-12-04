@@ -30,6 +30,15 @@ Laravel admin panel in [Shvet/mcq](https://github.com/Shvet/mcq).
   - Result screen: score ring, right / wrong / un-attempted counts, time taken, accuracy,
     answer review with filters and the admin's note for the right answer
   - *Share result* sends the score card as a screenshot
+- **Ask AI** (home card, shown once the admin panel has an AI subject for this app)
+  - Sign in / create account (backend JWT, refreshed automatically)
+  - Pick a subject; *Get a question* asks the backend, which sends the subject's admin prompt to the
+    AI model and returns a question with its answer (answer hidden until tapped). Users can also type
+    their own question.
+  - Free questions (admin Settings) first, then credits; balance shown on every AI screen
+  - *Buy credits*: credit packs entered in admin (Google Play product IDs) are loaded at runtime and
+    bought with Google Play Billing; the backend verifies each purchase, adds credits once and
+    consumes it. Paid but unconfirmed purchases are retried when the screen opens.
 - "Show Your Support" rate dialog on exit
 - AdMob banners and interstitials (every N PDF opens), Google test IDs by default
 
@@ -44,6 +53,8 @@ admin panel's **App Settings** (matched by the app's `applicationId`), with buil
 | Package name used for content | `applicationId` in `app/build.gradle.kts` — must match the categories' *Package Name* and the App Settings entry in the admin panel |
 | AdMob app ID | `-Pmcq.admobAppId=ca-app-pub-…~…` (defaults to Google's test app ID) |
 | AdMob unit IDs | Admin panel → App Settings (empty = Google test ads) |
+| AI subjects and prompts | Admin panel → Ask AI → AI Subjects |
+| Credit packs (Play product IDs) | Admin panel → Ask AI → Credit Packages; create the same IDs in Play Console as one-time (consumable) in-app products |
 
 The backend serves files from the project root, so `BASE_URL` is the URL where `index.php` lives.
 
