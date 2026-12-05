@@ -23,6 +23,15 @@ import com.onegoal.mcq.model.HomeTarget
 import com.onegoal.mcq.model.QuizNode
 import com.onegoal.mcq.ui.AppViewModel
 import com.onegoal.mcq.ui.appContainer
+import com.onegoal.mcq.data.ai.AiSubjectDto
+import com.onegoal.mcq.ui.ai.AiAskScreen
+import com.onegoal.mcq.ui.ai.AiAskViewModel
+import com.onegoal.mcq.ui.ai.AiAuthScreen
+import com.onegoal.mcq.ui.ai.AiAuthViewModel
+import com.onegoal.mcq.ui.ai.AiSubjectsScreen
+import com.onegoal.mcq.ui.ai.AiSubjectsViewModel
+import com.onegoal.mcq.ui.ai.BuyCreditsScreen
+import com.onegoal.mcq.ui.ai.BuyCreditsViewModel
 import com.onegoal.mcq.ui.bookmarks.BookmarksScreen
 import com.onegoal.mcq.ui.home.HomeScreen
 import com.onegoal.mcq.ui.home.HomeSectionsViewModel
@@ -50,12 +59,17 @@ private object Routes {
     const val QUIZ_RESULT = "quiz-result/{result}"
     const val ALL_PDFS = "all-pdfs"
     const val ALL_QUIZZES = "all-quizzes"
+    const val AI = "ai"
+    const val AI_LOGIN = "ai-login"
+    const val AI_ASK = "ai-ask/{subject}"
+    const val AI_CREDITS = "ai-credits"
 
     fun list(itemJson: String) = "list/${Uri.encode(itemJson)}"
     fun pdf(itemJson: String, section: Int, page: Int) = "pdf/${Uri.encode(itemJson)}?section=$section&page=$page"
     fun quizList(nodeJson: String) = "quiz-list/${Uri.encode(nodeJson)}"
     fun quizTest(nodeJson: String) = "quiz-test/${Uri.encode(nodeJson)}"
     fun quizResult(resultId: Long) = "quiz-result/$resultId"
+    fun aiAsk(subjectJson: String) = "ai-ask/${Uri.encode(subjectJson)}"
 }
 
 @Composable
@@ -147,6 +161,7 @@ fun McqNavHost(
                 },
                 onResume = { position -> openPdf(position.item, position.sectionIndex, position.page) },
                 onBookmarks = { navController.navigate(Routes.BOOKMARKS) },
+                onAskAi = { navController.navigate(Routes.AI) },
                 onExit = onExit,
             )
         }
@@ -304,6 +319,60 @@ fun McqNavHost(
                     }
                 },
             )
+        }
+    
+
+        composable(Routes.AI) {
+            val viewModel: AiSubjectsViewModel = viewModel(
+                factory = viewModelFactory { initializer { AiSubjectsViewModel(container.aiRepository) } },
+            )
+            AiSubjectsScreen(
+                viewModel = viewModel,
+                config = config,
+                onBack = { navController.popBackStack() },
+                onOpenSubject = { subject ->
+                    navController.navigate(Routes.aiAsk(json.encodeToString(AiSubjectDto.serializer(), subject)))
+                },
+                onSignIn = { navController.navigate(Routes.AI_LOGIN) },
+                onBuyCredits = { navController.navigate(Routes.AI_CREDITS) },
+            )
+        }
+
+        composable(Routes.AI_LOGIN) {
+            val viewModel: AiAuthViewModel = viewModel(
+                factory = viewModelFactory { initializer { AiAuthViewModel(container.aiRepository) } },
+            )
+            AiAuthScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onDone = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = Routes.AI_ASK,
+            arguments = listOf(navArgument("subject") { type = NavType.StringType }),
+        ) { entry ->
+            val subject = entry.arguments?.getString("subject")
+                ?.let { runCatching { json.decodeFromString(AiSubjectDto.serializer(), it) }.getOrNull() }
+                ?: return@composable
+            val viewModel: AiAskViewModel = viewModel(
+                factory = viewModelFactory { initializer { AiAskViewModel(container.aiRepository, subject) } },
+            )
+            AiAskScreen(
+                subject = subject,
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onBuyCredits = { navController.navigate(Routes.AI_CREDITS) },
+                onSignIn = { navController.navigate(Routes.AI_LOGIN) },
+            )
+        }
+
+        composable(Routes.AI_CREDITS) {
+            val viewModel: BuyCreditsViewModel = viewModel(
+                factory = viewModelFactory { initializer { BuyCreditsViewModel(container.aiRepository, container.billing) } },
+            )
+            BuyCreditsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
     }
 }

@@ -1,7 +1,11 @@
 package com.onegoal.mcq
 
 import android.content.Context
+import com.onegoal.mcq.billing.PlayBilling
 import com.onegoal.mcq.data.McqRepository
+import com.onegoal.mcq.data.ai.AiApi
+import com.onegoal.mcq.data.ai.AiRepository
+import com.onegoal.mcq.data.ai.AuthSession
 import com.onegoal.mcq.data.local.AppDatabase
 import com.onegoal.mcq.data.pdf.PdfFileCache
 import com.onegoal.mcq.data.quiz.QuizResultStore
@@ -25,7 +29,12 @@ class AppContainer(context: Context) {
         explicitNulls = false
     }
 
-    val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+    val preferences = AppPreferences(appContext, json)
+
+    /** Signed-in user for AI Q/A; adds the JWT to backend calls. */
+    val authSession = AuthSession(preferences, json, BuildConfig.BASE_URL)
+
+    private val baseClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .addInterceptor { chain ->
@@ -45,14 +54,17 @@ class AppContainer(context: Context) {
         }
         .build()
 
+    val okHttpClient: OkHttpClient = baseClient.newBuilder()
+        .addInterceptor(authSession.interceptor)
+        .authenticator(authSession.authenticator(baseClient))
+        .build()
+
     private val api: McqApi = Retrofit.Builder()
         .baseUrl(BuildConfig.BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(McqApi::class.java)
-
-    val preferences = AppPreferences(appContext, json)
 
     private val database = AppDatabase.create(appContext)
 
@@ -69,4 +81,16 @@ class AppContainer(context: Context) {
     val pdfFileCache = PdfFileCache(appContext, okHttpClient)
 
     val quizResults = QuizResultStore()
+
+    // AI answers can take a while, so these calls get a longer read timeout.
+    private val aiApi: AiApi = Retrofit.Builder()
+        .baseUrl(BuildConfig.BASE_URL)
+        .client(okHttpClient.newBuilder().readTimeout(100, TimeUnit.SECONDS).build())
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(AiApi::class.java)
+
+    val aiRepository = AiRepository(aiApi, authSession, json, appContext.packageName)
+
+    val billing by lazy { PlayBilling(appContext) }
 }

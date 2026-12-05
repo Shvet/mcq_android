@@ -168,4 +168,57 @@
         <item quantity="one">%d question</item>
         <item quantity="other">%d questions</item>
     </plurals>
+
+    <!-- AI Q/A -->
+    <string name="ai_title">Ask AI</string>
+    <string name="ai_home_card_title">Ask AI</string>
+    <string name="ai_home_card_subtitle">Pick a subject and get a question with its answer</string>
+    <string name="ai_pick_subject">Choose a subject</string>
+    <string name="ai_no_subjects">No AI subjects yet.</string>
+    <string name="ai_sign_in_prompt">Sign in to get your free AI questions.</string>
+    <string name="ai_sign_in">Sign in</string>
+    <string name="ai_sign_out">Sign out</string>
+    <string name="ai_balance_free">%1$d free left</string>
+    <string name="ai_balance_credits">%1$d credits</string>
+    <string name="ai_buy_credits">Buy credits</string>
+    <string name="ai_get_question">Get a question</string>
+    <string name="ai_ask_hint">Or type your own question (optional)</string>
+    <string name="ai_ask_send">Ask</string>
+    <string name="ai_thinking">Getting an answer…</string>
+    <string name="ai_question_label">Question</string>
+    <string name="ai_answer_label">Answer</string>
+    <string name="ai_show_answer">Show answer</string>
+    <string name="ai_empty_answers">Tap \"Get a question\" to start.</string>
+    <string name="ai_no_credits_title">Out of questions</string>
+    <string name="ai_no_credits_message">You have used your free questions. Buy credits to keep asking. 1 credit = 1 question.</string>
+    <string name="ai_not_now">Not now</string>
+    <string name="ai_error_network">No internet connection. Please try again.</string>
+    <string name="ai_error_generic">Something went wrong. Please try again.</string>
+    <string name="ai_session_expired">Please sign in again.</string>
+
+    <string name="auth_login_title">Sign in</string>
+    <string name="auth_register_title">Create account</string>
+    <string name="auth_name">Name</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_phone">Phone</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_submit_login">Sign in</string>
+    <string name="auth_submit_register">Create account</string>
+    <string name="auth_switch_to_register">New here? Create an account</string>
+    <string name="auth_switch_to_login">Already have an account? Sign in</string>
+    <string name="auth_fill_all">Please fill in every field.</string>
+
+    <string name="credits_title">Buy credits</string>
+    <string name="credits_subtitle">1 credit = 1 AI question. Paid securely with Google Play.</string>
+    <string name="credits_none">No credit packs are available right now.</string>
+    <string name="credits_play_unavailable">Google Play billing is not available on this device.</string>
+    <string name="credits_pack_credits">%1$d credits</string>
+    <string name="credits_buy">Buy</string>
+    <string name="credits_processing">Adding your credits…</string>
+    <string name="credits_added">%1$d credits added.</string>
+    <string name="credits_canceled">Purchase canceled.</string>
+    <string name="credits_failed">The purchase did not go through (code %1$d). You were not charged.</string>
+    <string name="credits_pending">Your payment is pending. Credits are added once Google Play confirms it.</string>
+    <string name="credits_verify_failed">We could not confirm your purchase yet. It will be retried the next time you open this screen.</string>
+    <string name="credits_already_owned">This pack is still being processed. Please wait a moment and try again.</string>
 </resources>

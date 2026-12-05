@@ -85,6 +85,7 @@ data class AppConfigDto(
     @SerialName("admob_interstitial_id") val admobInterstitialId: String? = null,
     @SerialName("interstitial_every") val interstitialEvery: Int = 3,
     @SerialName("min_version_code") val minVersionCode: Int = 1,
+    @SerialName("ai_enabled") val aiEnabled: Boolean = false,
 )
 
 /** Row of /api/quiz-categories, /api/quiz-sub-categories and /api/quiz-sub-sub-categories. */

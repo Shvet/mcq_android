@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.History
@@ -93,6 +95,7 @@ fun HomeScreen(
     onSeeAll: (HomeSeeAll) -> Unit,
     onResume: (ReadingPosition) -> Unit,
     onBookmarks: () -> Unit,
+    onAskAi: () -> Unit,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -158,6 +161,11 @@ fun HomeScreen(
                         onBookmarks = onBookmarks,
                         modifier = Modifier.offset(y = (-28).dp),
                     )
+                }
+                if (config.aiEnabled) {
+                    item(key = "ask-ai") {
+                        AskAiCard(onClick = onAskAi, modifier = Modifier.offset(y = (-14).dp))
+                    }
                 }
                 if (lastRead != null) {
                     item(key = "continue") {
@@ -382,6 +390,35 @@ private fun ContinueCard(position: ReadingPosition, onClick: () -> Unit, modifie
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.open_last_pdf), tint = Color.White)
             }
+        }
+    }
+}
+
+/** Entry to AI Q/A, shown once admin added an AI subject for this app. */
+@Composable
+private fun AskAiCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier
+            .padding(horizontal = HomeStyle.Gutter)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(14.dp)) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(HomeStyle.Palette[3].first),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = HomeStyle.Palette[3].second)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.ai_home_card_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = HomeStyle.Title)
+                Text(stringResource(R.string.ai_home_card_subtitle), fontSize = 13.sp, color = HomeStyle.Meta)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = HomeStyle.Chevron)
         }
     }
 }
