@@ -61,6 +61,8 @@ import coil.compose.AsyncImage
 import com.onegoal.mcq.R
 import com.onegoal.mcq.model.QuizNode
 import com.onegoal.mcq.ui.components.MessageState
+import com.onegoal.mcq.ui.components.PullRefresh
+import com.onegoal.mcq.ui.components.ScrollableCenter
 import com.onegoal.mcq.ui.theme.McqColors
 
 /** MCQ tab and MCQ folder screens: folders open, tests start. */
@@ -70,19 +72,24 @@ fun QuizNodeList(
     onRetry: () -> Unit,
     onOpen: (QuizNode) -> Unit,
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = onRetry,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(McqColors.QuizBackground)) {
+    PullRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize().background(McqColors.QuizBackground),
+    ) {
         when (state) {
-            QuizListUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            QuizListUiState.Error -> MessageState(
-                message = stringResource(R.string.error_loading),
-                onRetry = onRetry,
-                modifier = Modifier.align(Alignment.Center),
-            )
+            QuizListUiState.Loading -> ScrollableCenter { CircularProgressIndicator() }
+            QuizListUiState.Error -> ScrollableCenter {
+                MessageState(message = stringResource(R.string.error_loading), onRetry = onRetry)
+            }
             is QuizListUiState.Loaded -> if (state.items.isEmpty()) {
-                MessageState(stringResource(R.string.quiz_empty_list), Modifier.align(Alignment.Center))
+                ScrollableCenter { MessageState(stringResource(R.string.quiz_empty_list)) }
             } else {
                 LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

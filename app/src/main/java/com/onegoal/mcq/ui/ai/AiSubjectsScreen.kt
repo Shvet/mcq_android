@@ -54,6 +54,7 @@ import com.onegoal.mcq.ui.components.BannerSize
 import com.onegoal.mcq.ui.components.McqTopBar
 import com.onegoal.mcq.ui.components.MessageState
 import com.onegoal.mcq.ui.components.OverflowAction
+import com.onegoal.mcq.ui.components.PullRefresh
 import com.onegoal.mcq.ui.theme.McqColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,6 +92,23 @@ class AiSubjectsViewModel(private val repository: AiRepository) : ViewModel() {
         refreshBalance()
     }
 
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** Pull to refresh: reloads subjects and balance, keeping the current list on screen. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        refreshBalance()
+        viewModelScope.launch {
+            when (val result = repository.subjects()) {
+                is AiResult.Ok -> _state.value = AiSubjectsUiState.Loaded(result.value)
+                is AiResult.Failed -> if (_state.value !is AiSubjectsUiState.Loaded) _state.value = AiSubjectsUiState.Error(result.error)
+            }
+            _refreshing.value = false
+        }
+    }
+
     fun refreshBalance() {
         if (user.value == null) {
             _balance.value = null
@@ -122,6 +140,7 @@ fun AiSubjectsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val user by viewModel.user.collectAsStateWithLifecycle()
     val balance by viewModel.balance.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
 
     // Back from asking, buying or signing in: show the new balance.
     LifecycleResumeEffect(Unit) {
@@ -142,34 +161,36 @@ fun AiSubjectsScreen(
         containerColor = McqColors.QuizBackground,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                item(key = "account") {
-                    AccountCard(user = user, balance = balance, onSignIn = onSignIn, onBuyCredits = onBuyCredits)
-                }
-                item(key = "title") {
-                    Text(
-                        stringResource(R.string.ai_pick_subject),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                    )
-                }
-                when (val current = state) {
-                    AiSubjectsUiState.Loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            PullRefresh(isRefreshing = refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(key = "account") {
+                        AccountCard(user = user, balance = balance, onSignIn = onSignIn, onBuyCredits = onBuyCredits)
                     }
-                    is AiSubjectsUiState.Error -> item(key = "error") {
-                        MessageState(aiErrorText(current.error), onRetry = viewModel::load)
+                    item(key = "title") {
+                        Text(
+                            stringResource(R.string.ai_pick_subject),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                        )
                     }
-                    is AiSubjectsUiState.Loaded -> if (current.subjects.isEmpty()) {
-                        item(key = "empty") { MessageState(stringResource(R.string.ai_no_subjects)) }
-                    } else {
-                        items(current.subjects, key = { it.id }) { subject ->
-                            SubjectRow(subject) { if (user != null) onOpenSubject(subject) else onSignIn() }
+                    when (val current = state) {
+                        AiSubjectsUiState.Loading -> item(key = "loading") {
+                            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                        is AiSubjectsUiState.Error -> item(key = "error") {
+                            MessageState(aiErrorText(current.error), onRetry = viewModel::load)
+                        }
+                        is AiSubjectsUiState.Loaded -> if (current.subjects.isEmpty()) {
+                            item(key = "empty") { MessageState(stringResource(R.string.ai_no_subjects)) }
+                        } else {
+                            items(current.subjects, key = { it.id }) { subject ->
+                                SubjectRow(subject) { if (user != null) onOpenSubject(subject) else onSignIn() }
+                            }
                         }
                     }
                 }

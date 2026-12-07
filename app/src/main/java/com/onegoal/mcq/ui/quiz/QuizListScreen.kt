@@ -31,6 +31,7 @@ fun QuizListScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             McqTopBar(
@@ -54,6 +55,8 @@ fun QuizListScreen(
             QuizNodeList(
                 state = state,
                 onRetry = viewModel::load,
+                isRefreshing = refreshing,
+                onRefresh = viewModel::refresh,
                 onOpen = onOpen,
                 modifier = Modifier.weight(1f),
             )

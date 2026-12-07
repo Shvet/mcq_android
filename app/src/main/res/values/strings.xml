@@ -174,7 +174,8 @@
     <string name="ai_home_card_title">Ask AI</string>
     <string name="ai_home_card_subtitle">Pick a subject and get a question with its answer</string>
     <string name="ai_pick_subject">Choose a subject</string>
-    <string name="ai_no_subjects">No AI subjects yet.</string>
+    <string name="ai_no_subjects">No AI subjects yet. Pull down to check again.</string>
+    <string name="ai_fab">Ask AI</string>
     <string name="ai_sign_in_prompt">Sign in to get your free AI questions.</string>
     <string name="ai_sign_in">Sign in</string>
     <string name="ai_sign_out">Sign out</string>

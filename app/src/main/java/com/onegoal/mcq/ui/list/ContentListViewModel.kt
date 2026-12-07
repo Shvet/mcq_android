@@ -24,19 +24,34 @@ class ContentListViewModel(
     private val _state = MutableStateFlow<ListUiState>(ListUiState.Loading)
     val state: StateFlow<ListUiState> = _state.asStateFlow()
 
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
         load()
     }
 
     fun load() {
         _state.value = ListUiState.Loading
+        viewModelScope.launch { fetch() }
+    }
+
+    /** Pull to refresh: keeps the current list on screen while it reloads. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
         viewModelScope.launch {
-            _state.value = runCatching {
-                if (parent == null) repository.homeItems() else repository.children(parent)
-            }.fold(
-                onSuccess = { ListUiState.Loaded(it) },
-                onFailure = { ListUiState.Error },
-            )
+            fetch(keepOnError = true)
+            _refreshing.value = false
         }
+    }
+
+    private suspend fun fetch(keepOnError: Boolean = false) {
+        runCatching {
+            if (parent == null) repository.homeItems() else repository.children(parent)
+        }.fold(
+            onSuccess = { _state.value = ListUiState.Loaded(it) },
+            onFailure = { if (!keepOnError || _state.value !is ListUiState.Loaded) _state.value = ListUiState.Error },
+        )
     }
 }

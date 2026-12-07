@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -74,6 +76,7 @@ import com.onegoal.mcq.ui.components.LastReadInfoDialog
 import com.onegoal.mcq.ui.components.MessageState
 import com.onegoal.mcq.ui.components.OverflowAction
 import com.onegoal.mcq.ui.components.OverflowMenu
+import com.onegoal.mcq.ui.components.PullRefresh
 import com.onegoal.mcq.ui.components.SupportDialog
 import com.onegoal.mcq.ui.theme.McqColors
 import com.onegoal.mcq.util.Intents
@@ -101,6 +104,8 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by homeViewModel.state.collectAsStateWithLifecycle()
+    val refreshing by homeViewModel.refreshing.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var showSupport by remember { mutableStateOf(false) }
     var showLastReadHint by remember { mutableStateOf(false) }
@@ -136,59 +141,75 @@ fun HomeScreen(
                 .background(HomeStyle.Background)
                 .navigationBarsPadding(),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 20.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                item(key = "header") {
-                    HomeHeader(
-                        config = config,
-                        onMenu = openDrawer,
-                        overflow = buildList {
-                            add(OverflowAction(context.getString(R.string.menu_share)) { Intents.shareApp(context, config.shareMessage) })
-                            add(OverflowAction(context.getString(R.string.menu_rate)) { Intents.rateApp(context) })
-                            config.moreAppsUrl?.let { url -> add(OverflowAction(context.getString(R.string.menu_more_apps)) { Intents.openUrl(context, url) }) }
-                            config.privacyPolicyUrl?.let { url -> add(OverflowAction(context.getString(R.string.menu_privacy)) { Intents.openUrl(context, url) }) }
-                        },
-                    )
-                }
-                item(key = "actions") {
-                    QuickActions(
-                        bookmarkCount = bookmarkCount,
-                        onPdfs = { onSeeAll(HomeSeeAll.AllPdfs) },
-                        onQuizzes = { onSeeAll(HomeSeeAll.AllQuizzes) },
-                        onContinue = ::continueReading,
-                        onBookmarks = onBookmarks,
-                        modifier = Modifier.offset(y = (-28).dp),
-                    )
-                }
-                if (config.aiEnabled) {
-                    item(key = "ask-ai") {
-                        AskAiCard(onClick = onAskAi, modifier = Modifier.offset(y = (-14).dp))
-                    }
-                }
-                if (lastRead != null) {
-                    item(key = "continue") {
-                        ContinueCard(lastRead, onClick = { onResume(lastRead) }, modifier = Modifier.offset(y = (-14).dp))
-                    }
-                }
-                when (val current = state) {
-                    HomeSectionsUiState.Loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+            Box(Modifier.weight(1f)) {
+                PullRefresh(
+                    isRefreshing = refreshing,
+                    onRefresh = homeViewModel::refresh,
+                    indicatorModifier = Modifier.statusBarsPadding(),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        // Extra bottom room so the Ask AI button never covers the last row.
+                        contentPadding = PaddingValues(bottom = 88.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        item(key = "header") {
+                            HomeHeader(
+                                config = config,
+                                onMenu = openDrawer,
+                                overflow = buildList {
+                                    add(OverflowAction(context.getString(R.string.menu_share)) { Intents.shareApp(context, config.shareMessage) })
+                                    add(OverflowAction(context.getString(R.string.menu_rate)) { Intents.rateApp(context) })
+                                    config.moreAppsUrl?.let { url -> add(OverflowAction(context.getString(R.string.menu_more_apps)) { Intents.openUrl(context, url) }) }
+                                    config.privacyPolicyUrl?.let { url -> add(OverflowAction(context.getString(R.string.menu_privacy)) { Intents.openUrl(context, url) }) }
+                                },
+                            )
+                        }
+                        item(key = "actions") {
+                            QuickActions(
+                                bookmarkCount = bookmarkCount,
+                                onPdfs = { onSeeAll(HomeSeeAll.AllPdfs) },
+                                onQuizzes = { onSeeAll(HomeSeeAll.AllQuizzes) },
+                                onContinue = ::continueReading,
+                                onBookmarks = onBookmarks,
+                                modifier = Modifier.offset(y = (-28).dp),
+                            )
+                        }
+                        if (config.aiEnabled) {
+                            item(key = "ask-ai") {
+                                AskAiCard(onClick = onAskAi, modifier = Modifier.offset(y = (-14).dp))
+                            }
+                        }
+                        if (lastRead != null) {
+                            item(key = "continue") {
+                                ContinueCard(lastRead, onClick = { onResume(lastRead) }, modifier = Modifier.offset(y = (-14).dp))
+                            }
+                        }
+                        when (val current = state) {
+                            HomeSectionsUiState.Loading -> item(key = "loading") {
+                                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                            HomeSectionsUiState.Error -> item(key = "error") {
+                                MessageState(stringResource(R.string.error_loading), onRetry = homeViewModel::load)
+                            }
+                            is HomeSectionsUiState.Loaded -> if (current.sections.isEmpty()) {
+                                item(key = "empty") { MessageState(stringResource(R.string.empty_list)) }
+                            } else {
+                                items(current.sections, key = { "section:${it.id}" }) { section ->
+                                    HomeSectionBlock(section = section, onOpen = onOpenHomeItem, onSeeAll = onSeeAll)
+                                }
+                            }
                         }
                     }
-                    HomeSectionsUiState.Error -> item(key = "error") {
-                        MessageState(stringResource(R.string.error_loading), onRetry = homeViewModel::load)
-                    }
-                    is HomeSectionsUiState.Loaded -> if (current.sections.isEmpty()) {
-                        item(key = "empty") { MessageState(stringResource(R.string.empty_list)) }
-                    } else {
-                        items(current.sections, key = { "section:${it.id}" }) { section ->
-                            HomeSectionBlock(section = section, onOpen = onOpenHomeItem, onSeeAll = onSeeAll)
-                        }
-                    }
                 }
+                AskAiFab(
+                    expanded = !listState.canScrollBackward,
+                    onClick = onAskAi,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                )
             }
             BannerAd(
                 enabled = config.adsEnabled,
@@ -392,6 +413,20 @@ private fun ContinueCard(position: ReadingPosition, onClick: () -> Unit, modifie
             }
         }
     }
+}
+
+/** Always-visible entry to AI Q/A; collapses to an icon once the user scrolls down. */
+@Composable
+private fun AskAiFab(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        expanded = expanded,
+        icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+        text = { Text(stringResource(R.string.ai_fab)) },
+        containerColor = HomeStyle.Palette[3].second,
+        contentColor = Color.White,
+        modifier = modifier,
+    )
 }
 
 /** Entry to AI Q/A, shown once admin added an AI subject for this app. */
