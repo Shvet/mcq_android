@@ -60,6 +60,7 @@ import com.onegoal.mcq.data.ai.AiResult
 import com.onegoal.mcq.data.ai.AiSubjectDto
 import com.onegoal.mcq.data.ai.BalanceDto
 import com.onegoal.mcq.ui.components.McqTopBar
+import com.onegoal.mcq.ui.components.PullRefresh
 import com.onegoal.mcq.ui.theme.McqColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +75,7 @@ data class AiAskUiState(
     val error: AiError? = null,
     val needsCredits: Boolean = false,
     val needsLogin: Boolean = false,
+    val refreshing: Boolean = false,
 )
 
 /** One subject's AI Q/A: earlier answers (newest first) and asking for a new one. */
@@ -82,12 +84,25 @@ class AiAskViewModel(private val repository: AiRepository, private val subject: 
     val state: StateFlow<AiAskUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            (repository.history(subject.id) as? AiResult.Ok)?.let { history ->
-                _state.update { it.copy(answers = (it.answers + history.value).distinctBy(AiAnswerDto::id)) }
-            }
-        }
+        viewModelScope.launch { loadHistory() }
         refreshBalance()
+    }
+
+    private suspend fun loadHistory() {
+        (repository.history(subject.id) as? AiResult.Ok)?.let { history ->
+            _state.update { it.copy(answers = (it.answers + history.value).distinctBy(AiAnswerDto::id)) }
+        }
+    }
+
+    /** Pull to refresh: reloads earlier answers and the balance. */
+    fun refresh() {
+        if (_state.value.refreshing) return
+        _state.update { it.copy(refreshing = true) }
+        refreshBalance()
+        viewModelScope.launch {
+            loadHistory()
+            _state.update { it.copy(refreshing = false) }
+        }
     }
 
     fun refreshBalance() {
@@ -175,30 +190,32 @@ fun AiAskScreen(
                 TextButton(onClick = onBuyCredits) { Text(stringResource(R.string.ai_buy_credits)) }
             }
 
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                if (state.asking) {
-                    item(key = "thinking") {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                            Text(stringResource(R.string.ai_thinking), modifier = Modifier.padding(start = 10.dp))
+            PullRefresh(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (state.asking) {
+                        item(key = "thinking") {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                Text(stringResource(R.string.ai_thinking), modifier = Modifier.padding(start = 10.dp))
+                            }
                         }
                     }
-                }
-                if (state.answers.isEmpty() && !state.asking) {
-                    item(key = "empty") {
-                        Text(
-                            stringResource(R.string.ai_empty_answers),
-                            color = Color(0xFF6B7280),
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        )
+                    if (state.answers.isEmpty() && !state.asking) {
+                        item(key = "empty") {
+                            Text(
+                                stringResource(R.string.ai_empty_answers),
+                                color = Color(0xFF6B7280),
+                                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            )
+                        }
                     }
+                    items(state.answers, key = { it.id }) { AnswerCard(it) }
                 }
-                items(state.answers, key = { it.id }) { AnswerCard(it) }
             }
 
             HorizontalDivider()

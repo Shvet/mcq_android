@@ -33,6 +33,7 @@ fun ContentListScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             McqTopBar(
@@ -56,6 +57,8 @@ fun ContentListScreen(
             ContentList(
                 state = state,
                 onRetry = viewModel::load,
+                isRefreshing = refreshing,
+                onRefresh = viewModel::refresh,
                 onItemClick = onOpenItem,
                 trailingLabel = { index, item -> if (isRoot) (index + 1).toString() else item.itemLabel },
                 modifier = Modifier.weight(1f),

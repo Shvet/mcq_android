@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,6 +50,8 @@ import com.onegoal.mcq.data.ai.BalanceDto
 import com.onegoal.mcq.data.ai.CreditPackageDto
 import com.onegoal.mcq.ui.components.McqTopBar
 import com.onegoal.mcq.ui.components.MessageState
+import com.onegoal.mcq.ui.components.PullRefresh
+import com.onegoal.mcq.ui.components.ScrollableCenter
 import com.onegoal.mcq.ui.theme.McqColors
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +73,7 @@ data class BuyCreditsUiState(
     val playUnavailable: Boolean = false,
     val processing: Boolean = false,
     val balance: BalanceDto? = null,
+    val refreshing: Boolean = false,
 )
 
 /** Something to tell the user once, as a snackbar. */
@@ -115,23 +117,36 @@ class BuyCreditsViewModel(
 
     fun load() {
         _state.update { it.copy(loading = true, error = null, playUnavailable = false) }
+        viewModelScope.launch { fetch() }
+    }
+
+    /** Pull to refresh: reloads packs and balance with the current list still on screen. */
+    fun refresh() {
+        if (_state.value.refreshing || _state.value.loading) return
+        _state.update { it.copy(refreshing = true) }
         viewModelScope.launch {
-            refreshBalance()
-            when (val result = repository.creditPackages()) {
-                is AiResult.Failed -> _state.update { it.copy(loading = false, error = result.error) }
-                is AiResult.Ok -> {
-                    val packs = result.value
-                    val details = billing.productDetails(packs.map { it.productId }).associateBy { it.productId }
-                    val playUnavailable = packs.isNotEmpty() && details.isEmpty() && !billing.connect()
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            packs = packs.mapNotNull { pack -> details[pack.productId]?.let { d -> CreditPack(pack, d) } },
-                            playUnavailable = playUnavailable,
-                        )
-                    }
-                    recoverUnconsumed()
+            fetch()
+            _state.update { it.copy(refreshing = false) }
+        }
+    }
+
+    private suspend fun fetch() {
+        refreshBalance()
+        when (val result = repository.creditPackages()) {
+            is AiResult.Failed -> _state.update { it.copy(loading = false, error = result.error) }
+            is AiResult.Ok -> {
+                val packs = result.value
+                val details = billing.productDetails(packs.map { it.productId }).associateBy { it.productId }
+                val playUnavailable = packs.isNotEmpty() && details.isEmpty() && !billing.connect()
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = null,
+                        packs = packs.mapNotNull { pack -> details[pack.productId]?.let { d -> CreditPack(pack, d) } },
+                        playUnavailable = playUnavailable,
+                    )
                 }
+                recoverUnconsumed()
             }
         }
     }
@@ -245,18 +260,23 @@ fun BuyCreditsScreen(viewModel: BuyCreditsViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                state.error != null -> MessageState(aiErrorText(state.error!!), onRetry = viewModel::load)
-                state.playUnavailable -> MessageState(stringResource(R.string.credits_play_unavailable), onRetry = viewModel::load)
-                state.packs.isEmpty() -> MessageState(stringResource(R.string.credits_none), onRetry = viewModel::load)
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(state.packs, key = { it.pack.id }) { pack ->
-                        PackRow(pack, enabled = !state.processing) {
-                            context.findActivity()?.let { viewModel.buy(it, pack) }
+            PullRefresh(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
+                when {
+                    state.loading -> ScrollableCenter { CircularProgressIndicator() }
+                    state.error != null -> ScrollableCenter { MessageState(aiErrorText(state.error!!), onRetry = viewModel::load) }
+                    state.playUnavailable -> ScrollableCenter {
+                        MessageState(stringResource(R.string.credits_play_unavailable), onRetry = viewModel::load)
+                    }
+                    state.packs.isEmpty() -> ScrollableCenter { MessageState(stringResource(R.string.credits_none), onRetry = viewModel::load) }
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(state.packs, key = { it.pack.id }) { pack ->
+                            PackRow(pack, enabled = !state.processing) {
+                                context.findActivity()?.let { viewModel.buy(it, pack) }
+                            }
                         }
                     }
                 }

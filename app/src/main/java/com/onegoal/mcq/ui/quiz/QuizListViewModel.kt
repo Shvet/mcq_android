@@ -24,19 +24,34 @@ class QuizListViewModel(
     private val _state = MutableStateFlow<QuizListUiState>(QuizListUiState.Loading)
     val state: StateFlow<QuizListUiState> = _state.asStateFlow()
 
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
         load()
     }
 
     fun load() {
         _state.value = QuizListUiState.Loading
+        viewModelScope.launch { fetch() }
+    }
+
+    /** Pull to refresh: keeps the current list on screen while it reloads. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
         viewModelScope.launch {
-            _state.value = runCatching {
-                if (parent == null) repository.quizHome() else repository.quizChildren(parent)
-            }.fold(
-                onSuccess = { QuizListUiState.Loaded(it) },
-                onFailure = { QuizListUiState.Error },
-            )
+            fetch(keepOnError = true)
+            _refreshing.value = false
         }
+    }
+
+    private suspend fun fetch(keepOnError: Boolean = false) {
+        runCatching {
+            if (parent == null) repository.quizHome() else repository.quizChildren(parent)
+        }.fold(
+            onSuccess = { _state.value = QuizListUiState.Loaded(it) },
+            onFailure = { if (!keepOnError || _state.value !is QuizListUiState.Loaded) _state.value = QuizListUiState.Error },
+        )
     }
 }
