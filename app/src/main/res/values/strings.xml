@@ -196,6 +196,15 @@
     <string name="ai_error_network">No internet connection. Please try again.</string>
     <string name="ai_error_generic">Something went wrong. Please try again.</string>
     <string name="ai_session_expired">Please sign in again.</string>
+    <string name="ai_attach_image">Attach a photo</string>
+    <string name="ai_pick_gallery">Choose from gallery</string>
+    <string name="ai_take_photo">Take a photo</string>
+    <string name="ai_remove_image">Remove photo</string>
+    <string name="ai_attached_image">Photo of your question</string>
+    <string name="ai_image_hint">Add a question about the photo (optional)</string>
+    <string name="ai_image_unreadable">Could not read that photo. Please pick another one.</string>
+    <string name="ai_image_too_large">That photo is too large. Please try a smaller one.</string>
+    <string name="ai_close_image">Close</string>
 
     <string name="auth_login_title">Sign in</string>
     <string name="auth_register_title">Create account</string>

@@ -1,7 +1,11 @@
 package com.onegoal.mcq.data.ai
 
+import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -11,6 +15,8 @@ sealed interface AiError {
     data object NeedsLogin : AiError
     data class NoCredits(val balance: BalanceDto?) : AiError
     data class PurchasePending(val message: String?) : AiError
+    data object ImageUnreadable : AiError
+    data object ImageTooLarge : AiError
     data class Message(val message: String?) : AiError
 }
 
@@ -25,6 +31,7 @@ class AiRepository(
     private val session: AuthSession,
     private val json: Json,
     private val packageName: String,
+    private val images: AskImageEncoder,
 ) {
     val user = session.user
 
@@ -47,9 +54,31 @@ class AiRepository(
 
     suspend fun history(subjectId: Long): AiResult<List<AiAnswerDto>> = call { api.history(subjectId).data.orEmpty() }
 
-    /** Returns the AI's question and answer plus the balance left afterwards. */
-    suspend fun ask(subjectId: Long, question: String?): AiResult<AskResponse> = call {
-        api.ask(subjectId, packageName, question?.trim()?.takeIf { it.isNotEmpty() })
+    /**
+     * Returns the AI's question and answer plus the balance left afterwards. [image] is a photo of
+     * the question (gallery or camera); it is shrunk to a JPEG before upload.
+     */
+    suspend fun ask(subjectId: Long, question: String?, image: Uri? = null): AiResult<AskResponse> {
+        val text = question?.trim()?.takeIf { it.isNotEmpty() }
+        if (image == null) return call { api.ask(subjectId, packageName, text) }
+
+        val jpeg = try {
+            images.encode(image)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return AiResult.Failed(AiError.ImageUnreadable)
+
+        val plain = "text/plain".toMediaType()
+        return call {
+            api.askWithImage(
+                subjectId = subjectId.toString().toRequestBody(plain),
+                packageName = packageName.toRequestBody(plain),
+                question = text?.toRequestBody(plain),
+                image = MultipartBody.Part.createFormData("image", "question.jpg", jpeg.toRequestBody("image/jpeg".toMediaType())),
+            )
+        }
     }
 
     suspend fun creditPackages(): AiResult<List<CreditPackageDto>> = call { api.creditPackages(packageName).data.orEmpty() }
@@ -83,6 +112,7 @@ class AiRepository(
         return when {
             code() == 401 && error?.message?.contains("Invalid email", ignoreCase = true) != true -> AiError.NeedsLogin
             code() == 402 || error?.code == "no_credits" -> AiError.NoCredits(error?.balance)
+            code() == 413 -> AiError.ImageTooLarge
             // Laravel validation: show the first field message.
             code() == 422 && error?.errors != null -> AiError.Message(error.errors.values.firstOrNull()?.firstOrNull() ?: error.message)
             else -> AiError.Message(error?.message)
