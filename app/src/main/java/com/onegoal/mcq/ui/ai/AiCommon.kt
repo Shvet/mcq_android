@@ -57,5 +57,7 @@ fun aiErrorText(error: AiError): String {
         is AiError.NoCredits -> context.getString(R.string.ai_no_credits_message)
         is AiError.PurchasePending -> error.message ?: context.getString(R.string.credits_pending)
         is AiError.Message -> error.message ?: context.getString(R.string.ai_error_generic)
+        AiError.ImageUnreadable -> context.getString(R.string.ai_image_unreadable)
+        AiError.ImageTooLarge -> context.getString(R.string.ai_image_too_large)
     }
 }

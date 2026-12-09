@@ -2,10 +2,14 @@ package com.onegoal.mcq.data.ai
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Query
 
 /**
@@ -40,6 +44,16 @@ interface AiApi {
         @Field("subject_id") subjectId: Long,
         @Field("package_name") packageName: String,
         @Field("question") question: String? = null,
+    ): AskResponse
+
+    /** Login. Same as [ask] with a photo of the question ("image" part), which the AI reads. */
+    @Multipart
+    @POST("api/ask")
+    suspend fun askWithImage(
+        @Part("subject_id") subjectId: RequestBody,
+        @Part("package_name") packageName: RequestBody,
+        @Part("question") question: RequestBody?,
+        @Part image: MultipartBody.Part,
     ): AskResponse
 
     /** Login. */
@@ -90,6 +104,8 @@ data class AiAnswerDto(
     @SerialName("subject_id") val subjectId: Long? = null,
     @SerialName("subject_name") val subjectName: String? = null,
     val question: String = "",
+    /** The student's attached photo, if any. */
+    @SerialName("image_url") val imageUrl: String? = null,
     val answer: String? = null,
     @SerialName("is_free") val isFree: Boolean = false,
 )

@@ -4,6 +4,7 @@ import android.content.Context
 import com.onegoal.mcq.billing.PlayBilling
 import com.onegoal.mcq.data.McqRepository
 import com.onegoal.mcq.data.ai.AiApi
+import com.onegoal.mcq.data.ai.AskImageEncoder
 import com.onegoal.mcq.data.ai.AiRepository
 import com.onegoal.mcq.data.ai.AuthSession
 import com.onegoal.mcq.data.local.AppDatabase
@@ -90,7 +91,7 @@ class AppContainer(context: Context) {
         .build()
         .create(AiApi::class.java)
 
-    val aiRepository = AiRepository(aiApi, authSession, json, appContext.packageName)
+    val aiRepository = AiRepository(aiApi, authSession, json, appContext.packageName, AskImageEncoder(appContext.contentResolver))
 
     val billing by lazy { PlayBilling(appContext) }
 }
