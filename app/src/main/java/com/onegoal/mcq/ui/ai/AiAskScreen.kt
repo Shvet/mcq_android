@@ -103,7 +103,7 @@ data class AiAskUiState(
     val draftImage: Uri? = null,
 )
 
-/** One subject's AI Q/A: earlier answers (newest first) and asking for a new one. */
+/** One subject's AI Q/A: earlier answers (kept newest first, shown oldest at the top) and asking for a new one. */
 class AiAskViewModel(private val repository: AiRepository, private val subject: AiSubjectDto) : ViewModel() {
     private val _state = MutableStateFlow(AiAskUiState())
     val state: StateFlow<AiAskUiState> = _state.asStateFlow()
@@ -205,7 +205,10 @@ fun AiAskScreen(
             onSignIn()
         }
     }
-    LaunchedEffect(state.answers.firstOrNull()?.id) { if (state.answers.isNotEmpty()) listState.animateScrollToItem(0) }
+    // Item 0 is the bottom of the reversed list: jump there for a new answer or while one is coming.
+    LaunchedEffect(state.answers.firstOrNull()?.id, state.asking) {
+        if (state.answers.isNotEmpty() || state.asking) listState.animateScrollToItem(0)
+    }
 
     Scaffold(
         topBar = { McqTopBar(title = subject.name, onNavigation = onBack, showBack = true) },
@@ -222,10 +225,13 @@ fun AiAskScreen(
             }
 
             PullRefresh(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
+                // Chat order: oldest at the top, newest at the bottom next to the input. The list is
+                // kept newest first and drawn reversed, so it starts at the bottom like a chat.
                 LazyColumn(
                     state = listState,
+                    reverseLayout = true,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (state.asking) {
